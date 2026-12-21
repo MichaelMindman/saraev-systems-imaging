@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+ui_*.py
+rc_*.py
+pictures/
+.idea/
+.vscode/
