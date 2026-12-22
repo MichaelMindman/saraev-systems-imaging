@@ -2,7 +2,7 @@ from __future__ import annotations
 from PySide6.QtCore import Signal, QTimer
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QFormLayout, QLabel, QSlider,
-    QDoubleSpinBox, QCheckBox, QPushButton,
+    QDoubleSpinBox, QCheckBox, QPushButton, QScrollArea
 )
 from core.registry import LabSpec, ParamSpec
 
@@ -27,9 +27,15 @@ class ControlPanel(QWidget):
         self._layout = QVBoxLayout(self)
         self._title = QLabel("Выберите операцию")
         self._layout.addWidget(self._title)
+
         self._form_host = QWidget()
         self._form = QFormLayout(self._form_host)
-        self._layout.addWidget(self._form_host)
+        self._scroll = QScrollArea(self)
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self._scroll.setWidget(self._form_host)
+        self._layout.addWidget(self._scroll, 1)          # stretch
+
         self._apply_btn = QPushButton("Применить")
         self._apply_btn.clicked.connect(self._on_apply)
         self._apply_btn.setEnabled(False)

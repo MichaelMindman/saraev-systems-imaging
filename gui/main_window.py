@@ -170,6 +170,53 @@ class MainWindow(QMainWindow):
         if self._preview_image is not None:
             self._refresh_all()
 
+        # ---------- фоновый поток ----------
+    def _on_filter_done(self, result) -> None:
+        lab = self._pending_lab
+        self._pending_lab = None
+        if lab is None:
+            return
+        self.model.apply(lab.name, result)
+        self._refresh_all()
+        self.statusBar().showMessage(f"Применено: {lab.name}")
+
+    def _on_filter_error(self, message: str) -> None:
+        self._pending_lab = None
+        self.statusBar().showMessage(f"Ошибка фильтра: {message}")
+        QMessageBox.critical(self, "Ошибка фильтра", message)
+
+    def _on_thread_finished(self) -> None:
+        self._thread = None
+        self._worker = None
+        self._set_busy(False)
+
+    def _set_busy(self, busy: bool) -> None:
+        self._busy = busy
+        self.control.setEnabled(not busy)
+        for action in (
+            self.ui.actionOpen,
+            self.ui.actionUndo,
+            self.ui.actionRedo,
+            self.ui.actionReset,
+            self.ui.actionSaveAs,
+        ):
+            action.setEnabled(not busy and self._action_should_be_enabled(action))
+        if not busy:
+            self._update_actions()
+
+    def _action_should_be_enabled(self, action) -> bool:
+        if action is self.ui.actionUndo:
+            return self.model.can_undo
+        if action is self.ui.actionRedo:
+            return self.model.can_redo
+        if action is self.ui.actionReset:
+            return self.model.has_image and self.model.position > 0
+        if action is self.ui.actionOpen:
+            return True
+        if action is self.ui.actionSaveAs:
+            return True
+        return True
+
     # ---------- действия ----------
     def _on_open(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -316,3 +363,51 @@ class MainWindow(QMainWindow):
         self.ui.actionUndo.setEnabled(self.model.can_undo)
         self.ui.actionRedo.setEnabled(self.model.can_redo)
         self.ui.actionReset.setEnabled(self.model.has_image and self.model.position > 0)
+
+    
+        # ---------- фоновый поток ----------
+    def _on_filter_done(self, result) -> None:
+        lab = self._pending_lab
+        self._pending_lab = None
+        if lab is None:
+            return
+        self.model.apply(lab.name, result)
+        self._refresh_all()
+        self.statusBar().showMessage(f"Применено: {lab.name}")
+
+    def _on_filter_error(self, message: str) -> None:
+        self._pending_lab = None
+        self.statusBar().showMessage(f"Ошибка фильтра: {message}")
+        QMessageBox.critical(self, "Ошибка фильтра", message)
+
+    def _on_thread_finished(self) -> None:
+        self._thread = None
+        self._worker = None
+        self._set_busy(False)
+
+    def _set_busy(self, busy: bool) -> None:
+        self._busy = busy
+        self.control.setEnabled(not busy)
+        for action in (
+            self.ui.actionOpen,
+            self.ui.actionUndo,
+            self.ui.actionRedo,
+            self.ui.actionReset,
+            self.ui.actionSaveAs,
+        ):
+            action.setEnabled(not busy and self._action_should_be_enabled(action))
+        if not busy:
+            self._update_actions()
+
+    def _action_should_be_enabled(self, action) -> bool:
+        if action is self.ui.actionUndo:
+            return self.model.can_undo
+        if action is self.ui.actionRedo:
+            return self.model.can_redo
+        if action is self.ui.actionReset:
+            return self.model.has_image and self.model.position > 0
+        if action is self.ui.actionOpen:
+            return True
+        if action is self.ui.actionSaveAs:
+            return True
+        return True
