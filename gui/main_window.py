@@ -4,7 +4,7 @@ from pathlib import Path
 import cv2                              
 import numpy as np                      
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QEvent
 from PySide6.QtGui import QPixmap, QImage, QColor
 from PySide6.QtWidgets import (
     QMainWindow, QFileDialog, QGraphicsScene, QGraphicsPixmapItem,
@@ -40,6 +40,10 @@ class MainWindow(QMainWindow):
             view.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
             view.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
             view.setBackgroundBrush(QColor("#2b2b2b"))
+
+        # Зум колесом (перехватываем wheel до QGraphicsView)
+        self.ui.viewBefore.viewport().installEventFilter(self)
+        self.ui.viewAfter.viewport().installEventFilter(self)
 
         self._item_before: QGraphicsPixmapItem | None = None
         self._item_after: QGraphicsPixmapItem | None = None
@@ -77,18 +81,11 @@ class MainWindow(QMainWindow):
         self.ui.actionSaveAs.triggered.connect(
             lambda: self.statusBar().showMessage("Сохранить как — будет позже")
         )
-        self.ui.actionZoomIn.triggered.connect(
-            lambda: self.statusBar().showMessage("Увеличить — будет позже")
-        )
-        self.ui.actionZoomOut.triggered.connect(
-            lambda: self.statusBar().showMessage("Уменьшить — будет позже")
-        )
-        self.ui.actionZoom100.triggered.connect(
-            lambda: self.statusBar().showMessage("100% — будет позже")
-        )
-        self.ui.actionFit.triggered.connect(
-            lambda: self.statusBar().showMessage("По размеру — будет позже")
-        )
+        
+        self.ui.actionZoomIn.triggered.connect(self._zoom_in)
+        self.ui.actionZoomOut.triggered.connect(self._zoom_out)
+        self.ui.actionZoom100.triggered.connect(self._zoom_100)
+        self.ui.actionFit.triggered.connect(self._zoom_fit)
 
         self.ui.listHistory.currentRowChanged.connect(self._on_history_row_changed)
 
@@ -196,6 +193,54 @@ class MainWindow(QMainWindow):
             "Учебный проект по обработке изображений (ЦОС).\n"
             "PySide6, OpenCV, NumPy."
         )
+    
+        # ---------- зум ----------
+    def eventFilter(self, obj, event) -> bool:
+        if event.type() == QEvent.Type.Wheel:
+            view = None
+            if obj is self.ui.viewBefore.viewport():
+                view = self.ui.viewBefore
+            elif obj is self.ui.viewAfter.viewport():
+                view = self.ui.viewAfter
+            if view is not None:
+                delta = event.angleDelta().y()
+                if delta != 0:
+                    factor = 1.15 if delta > 0 else 1 / 1.15
+                    scene_pos = view.mapToScene(event.position().toPoint())
+                    view.scale(factor, factor)
+                    view.centerOn(scene_pos)
+                    other = (self.ui.viewAfter
+                             if view is self.ui.viewBefore
+                             else self.ui.viewBefore)
+                    other.setTransform(view.transform())
+                    other.centerOn(scene_pos)
+                    return True
+        return super().eventFilter(obj, event)
+
+    def _zoom_in(self) -> None:
+        for view in (self.ui.viewBefore, self.ui.viewAfter):
+            view.scale(1.15, 1.15)
+
+    def _zoom_out(self) -> None:
+        for view in (self.ui.viewBefore, self.ui.viewAfter):
+            view.scale(1 / 1.15, 1 / 1.15)
+
+    def _zoom_100(self) -> None:
+        for view, item in (
+            (self.ui.viewBefore, self._item_before),
+            (self.ui.viewAfter, self._item_after),
+        ):
+            view.resetTransform()
+            if item is not None:
+                view.centerOn(item)
+
+    def _zoom_fit(self) -> None:
+        for view, item in (
+            (self.ui.viewBefore, self._item_before),
+            (self.ui.viewAfter, self._item_after),
+        ):
+            if item is not None:
+                view.fitInView(item, Qt.AspectRatioMode.KeepAspectRatio)
 
     # ---------- обновление интерфейса ----------
     def _refresh_all(self) -> None:
