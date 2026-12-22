@@ -1,5 +1,5 @@
 from __future__ import annotations
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Signal, QTimer
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QFormLayout, QLabel, QSlider,
     QDoubleSpinBox, QCheckBox, QPushButton,
@@ -9,11 +9,21 @@ from core.registry import LabSpec, ParamSpec
 
 class ControlPanel(QWidget):
     apply_requested = Signal(object, dict)
+    preview_requested = Signal(object, dict)      
+
+    DEBOUNCE_MS = 200                              
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._lab: LabSpec | None = None
         self._widgets: dict = {}
+
+        # таймер debounce для превью
+        self._debounce = QTimer(self)
+        self._debounce.setSingleShot(True)
+        self._debounce.setInterval(self.DEBOUNCE_MS)
+        self._debounce.timeout.connect(self._emit_preview)
+
         self._layout = QVBoxLayout(self)
         self._title = QLabel("Выберите операцию")
         self._layout.addWidget(self._title)
@@ -27,6 +37,7 @@ class ControlPanel(QWidget):
         self._layout.addStretch(1)
 
     def set_lab(self, lab: LabSpec) -> None:
+        self._debounce.stop()                      #  сбросить таймер
         self._lab = lab
         self._widgets.clear()
         while self._form.rowCount():
@@ -36,23 +47,26 @@ class ControlPanel(QWidget):
             widget = self._make_widget(spec)
             self._widgets[spec.name] = widget
             self._form.addRow(spec.label, widget)
-        self._apply_btn.setEnabled(True)   # активна и для фильтров без параметров
+        self._apply_btn.setEnabled(True)
 
     def _make_widget(self, spec: ParamSpec) -> QWidget:
         if spec.kind == "bool":
             w = QCheckBox()
             w.setChecked(bool(spec.default))
+            w.toggled.connect(self._on_param_changed)
             return w
         if spec.kind == "float":
             w = QDoubleSpinBox()
             w.setRange(spec.minimum, spec.maximum)
             w.setSingleStep(spec.step)
             w.setValue(float(spec.default))
+            w.valueChanged.connect(self._on_param_changed) 
             return w
         w = QSlider()
         w.setRange(int(spec.minimum), int(spec.maximum))
         w.setSingleStep(int(spec.step))
         w.setValue(int(spec.default))
+        w.valueChanged.connect(self._on_param_changed)     
         return w
 
     def _collect(self) -> dict:
@@ -66,6 +80,17 @@ class ControlPanel(QWidget):
                 out[name] = w.value()
         return out
 
+    # реакция на изменение любого параметра
+    def _on_param_changed(self, *_args) -> None:
+        if self._lab is not None and self._lab.live:
+            self._debounce.start()          # перезапуск таймера
+
+    # запуск сигнал превью
+    def _emit_preview(self) -> None:
+        if self._lab is not None:
+            self.preview_requested.emit(self._lab, self._collect())
+
     def _on_apply(self) -> None:
+        self._debounce.stop()               # превью больше не нужно
         if self._lab is not None:
             self.apply_requested.emit(self._lab, self._collect())

@@ -21,6 +21,7 @@ class LabSpec:
     category: str
     func: Callable[..., np.ndarray]
     params: list[ParamSpec] = field(default_factory=list)
+    live: bool = True
 
 
 _REGISTRY: list[LabSpec] = []

@@ -1,6 +1,9 @@
 from __future__ import annotations
 from pathlib import Path
 
+import cv2                              
+import numpy as np                      
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap, QImage, QColor
 from PySide6.QtWidgets import (
@@ -16,6 +19,8 @@ import plugins
 
 
 class MainWindow(QMainWindow):
+    PREVIEW_MAX_SIDE = 1024             
+
     def __init__(self) -> None:
         super().__init__()
         self.ui = Ui_MainWindow()
@@ -24,6 +29,7 @@ class MainWindow(QMainWindow):
         self.resize(1200, 800)
 
         self.model = ImageModel()
+        self._preview_image: np.ndarray | None = None
 
         # Сцены двух view
         self.scene_before = QGraphicsScene(self)
@@ -52,6 +58,7 @@ class MainWindow(QMainWindow):
         self.control = ControlPanel(self)
         self.ui.dockOperations.setWidget(self.control)
         self.control.apply_requested.connect(self._on_apply_lab)
+        self.control.preview_requested.connect(self._on_preview_lab)   
 
         # Меню «Фильтр» из реестра
         for category, labs in labs_by_category().items():
@@ -90,6 +97,7 @@ class MainWindow(QMainWindow):
 
     # ---------- выбор и применение плагина ----------
     def _select_lab(self, lab) -> None:
+        self._clear_preview()           # вернуть viewAfter к модели
         self.control.set_lab(lab)
         self.statusBar().showMessage(f"Выбран фильтр: {lab.name}")
 
@@ -100,6 +108,43 @@ class MainWindow(QMainWindow):
         self.model.apply(lab.name, result)
         self._refresh_all()
         self.statusBar().showMessage(f"Применено: {lab.name}")
+
+    # ---------- предпросмотр (real-time preview) ----------
+    def _on_preview_lab(self, lab, params) -> None:            
+        if not self.model.has_image:
+            return
+        try:
+            src = self._downscale_for_preview(self.model.image)
+            result = lab.func(src.copy(), **params)
+        except Exception as exc:
+            self.statusBar().showMessage(f"Ошибка предпросмотра: {exc}")
+            return
+        self._preview_image = result
+        self._show_after(result)
+        self.statusBar().showMessage(f"Предпросмотр: {lab.name}")
+
+    def _downscale_for_preview(self, bgr: np.ndarray) -> np.ndarray:   
+        h, w = bgr.shape[:2]
+        m = max(h, w)
+        if m <= self.PREVIEW_MAX_SIDE:
+            return bgr
+        scale = self.PREVIEW_MAX_SIDE / m
+        return cv2.resize(
+            bgr,
+            (int(w * scale), int(h * scale)),
+            interpolation=cv2.INTER_AREA,
+        )
+
+    def _show_after(self, bgr: np.ndarray) -> None:            
+        self.scene_after.clear()
+        self._item_after = self.scene_after.addPixmap(self._to_pixmap(bgr))
+        self.ui.viewAfter.fitInView(
+            self._item_after, Qt.AspectRatioMode.KeepAspectRatio
+        )
+
+    def _clear_preview(self) -> None:                          
+        if self._preview_image is not None:
+            self._refresh_all()
 
     # ---------- действия ----------
     def _on_open(self) -> None:
@@ -154,6 +199,7 @@ class MainWindow(QMainWindow):
 
     # ---------- обновление интерфейса ----------
     def _refresh_all(self) -> None:
+        self._preview_image = None      # сбросить превью
         self._update_views()
         self._update_history_panel()
         self._update_actions()
