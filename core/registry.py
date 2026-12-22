@@ -21,15 +21,18 @@ class LabSpec:
     category: str
     func: Callable[..., np.ndarray]
     params: list[ParamSpec] = field(default_factory=list)
-    live: bool = True
+    live: bool = True          # поддерживает ли real-time preview
 
 
 _REGISTRY: list[LabSpec] = []
 
 
-def register_lab(name: str, category: str, params: list[ParamSpec] | None = None):
+def register_lab(name: str, category: str,
+                 params: list[ParamSpec] | None = None,
+                 live: bool = True):
     def deco(func: Callable[..., np.ndarray]):
-        _REGISTRY.append(LabSpec(name=name, category=category, func=func, params=params or []))
+        _REGISTRY.append(LabSpec(name=name, category=category, func=func,
+                                 params=params or [], live=live))
         return func
     return deco
 
