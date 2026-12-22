@@ -3,8 +3,9 @@ from pathlib import Path
 
 import cv2                              
 import numpy as np                      
+from gui.worker import FilterWorker 
 
-from PySide6.QtCore import Qt, QEvent
+from PySide6.QtCore import Qt, QEvent, QThread
 from PySide6.QtGui import QPixmap, QImage, QColor
 from PySide6.QtWidgets import (
     QMainWindow, QFileDialog, QGraphicsScene, QGraphicsPixmapItem,
@@ -30,6 +31,11 @@ class MainWindow(QMainWindow):
 
         self.model = ImageModel()
         self._preview_image: np.ndarray | None = None
+
+        self._busy = False
+        self._thread: QThread | None = None
+        self._worker: FilterWorker | None = None
+        self._pending_lab = None        # LabSpec, чьё имя попадёт в историю
 
         # Сцены двух view
         self.scene_before = QGraphicsScene(self)
@@ -94,20 +100,41 @@ class MainWindow(QMainWindow):
 
     # ---------- выбор и применение плагина ----------
     def _select_lab(self, lab) -> None:
+        if self._busy:
+            return
         self._clear_preview()           # вернуть viewAfter к модели
         self.control.set_lab(lab)
         self.statusBar().showMessage(f"Выбран фильтр: {lab.name}")
 
     def _on_apply_lab(self, lab, params) -> None:
-        if not self.model.has_image:
+        if not self.model.has_image or self._busy:
             return
-        result = lab.func(self.model.image.copy(), **params)
-        self.model.apply(lab.name, result)
-        self._refresh_all()
-        self.statusBar().showMessage(f"Применено: {lab.name}")
+        self._pending_lab = lab
+        self._set_busy(True)
+        self.statusBar().showMessage(f"Обработка: {lab.name}…")
+
+        thread = QThread(self)
+        worker = FilterWorker(lab.func, self.model.image.copy(), params)
+        worker.moveToThread(thread)
+
+        thread.started.connect(worker.run)
+        worker.finished.connect(self._on_filter_done)
+        worker.error.connect(self._on_filter_error)
+        worker.finished.connect(thread.quit)
+        worker.error.connect(thread.quit)
+        thread.finished.connect(worker.deleteLater)
+        thread.finished.connect(thread.deleteLater)
+        thread.finished.connect(self._on_thread_finished)
+
+        self._thread = thread
+        self._worker = worker
+        thread.start()
 
     # ---------- предпросмотр (real-time preview) ----------
-    def _on_preview_lab(self, lab, params) -> None:            
+    def _on_preview_lab(self, lab, params) -> None:  
+        if not self.model.has_image or self._busy:
+            return 
+                 
         if not self.model.has_image:
             return
         try:
