@@ -1,24 +1,57 @@
 from __future__ import annotations
-from PySide6.QtCore import Signal, QTimer
+from PySide6.QtCore import Signal, QTimer, Qt
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QFormLayout, QLabel, QSlider,
-    QDoubleSpinBox, QCheckBox, QPushButton, QScrollArea
+    QWidget, QVBoxLayout, QHBoxLayout, QFormLayout, QLabel, QSlider,
+    QSpinBox, QDoubleSpinBox, QCheckBox, QPushButton, QScrollArea,
 )
 from core.registry import LabSpec, ParamSpec
 
 
+class IntParamWidget(QWidget):
+    """Слайдер + числовое поле (синхронизированы)."""
+
+    valueChanged = Signal(int)
+
+    def __init__(self, minimum: int, maximum: int, default: int,
+                 step: int, parent=None) -> None:
+        super().__init__(parent)
+        self._slider = QSlider(Qt.Orientation.Horizontal)
+        self._slider.setRange(minimum, maximum)
+        self._slider.setSingleStep(step)
+        self._slider.setValue(default)
+
+        self._spin = QSpinBox()
+        self._spin.setRange(minimum, maximum)
+        self._spin.setSingleStep(step)
+        self._spin.setValue(default)
+
+        self._slider.valueChanged.connect(self._spin.setValue)
+        self._spin.valueChanged.connect(self._slider.setValue)
+        self._spin.valueChanged.connect(self.valueChanged.emit)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self._slider, 1)
+        layout.addWidget(self._spin)
+
+    def value(self) -> int:
+        return self._spin.value()
+
+    def setValue(self, v: int) -> None:
+        self._spin.setValue(v)
+
+
 class ControlPanel(QWidget):
     apply_requested = Signal(object, dict)
-    preview_requested = Signal(object, dict)      
+    preview_requested = Signal(object, dict)
 
-    DEBOUNCE_MS = 200                              
+    DEBOUNCE_MS = 200
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self._lab: LabSpec | None = None
         self._widgets: dict = {}
 
-        # таймер debounce для превью
         self._debounce = QTimer(self)
         self._debounce.setSingleShot(True)
         self._debounce.setInterval(self.DEBOUNCE_MS)
@@ -34,16 +67,17 @@ class ControlPanel(QWidget):
         self._scroll.setWidgetResizable(True)
         self._scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         self._scroll.setWidget(self._form_host)
-        self._layout.addWidget(self._scroll, 1)          # stretch
+        self._layout.addWidget(self._scroll, 1)
 
         self._apply_btn = QPushButton("Применить")
         self._apply_btn.clicked.connect(self._on_apply)
         self._apply_btn.setEnabled(False)
         self._layout.addWidget(self._apply_btn)
-        self._layout.addStretch(1)
+
+        self.setMinimumWidth(260)   # чтобы поле ввода не уезжало за край дока
 
     def set_lab(self, lab: LabSpec) -> None:
-        self._debounce.stop()                      #  сбросить таймер
+        self._debounce.stop()
         self._lab = lab
         self._widgets.clear()
         while self._form.rowCount():
@@ -66,13 +100,13 @@ class ControlPanel(QWidget):
             w.setRange(spec.minimum, spec.maximum)
             w.setSingleStep(spec.step)
             w.setValue(float(spec.default))
-            w.valueChanged.connect(self._on_param_changed) 
+            w.valueChanged.connect(self._on_param_changed)
             return w
-        w = QSlider()
-        w.setRange(int(spec.minimum), int(spec.maximum))
-        w.setSingleStep(int(spec.step))
-        w.setValue(int(spec.default))
-        w.valueChanged.connect(self._on_param_changed)     
+        w = IntParamWidget(
+            int(spec.minimum), int(spec.maximum),
+            int(spec.default), int(spec.step),
+        )
+        w.valueChanged.connect(self._on_param_changed)
         return w
 
     def _collect(self) -> dict:
@@ -82,21 +116,19 @@ class ControlPanel(QWidget):
                 out[name] = w.isChecked()
             elif isinstance(w, QDoubleSpinBox):
                 out[name] = w.value()
-            elif isinstance(w, QSlider):
+            elif isinstance(w, IntParamWidget):
                 out[name] = w.value()
         return out
 
-    # реакция на изменение любого параметра
     def _on_param_changed(self, *_args) -> None:
         if self._lab is not None and self._lab.live:
-            self._debounce.start()          # перезапуск таймера
+            self._debounce.start()
 
-    # запуск сигнал превью
     def _emit_preview(self) -> None:
         if self._lab is not None:
             self.preview_requested.emit(self._lab, self._collect())
 
     def _on_apply(self) -> None:
-        self._debounce.stop()               # превью больше не нужно
+        self._debounce.stop()
         if self._lab is not None:
             self.apply_requested.emit(self._lab, self._collect())
