@@ -17,7 +17,7 @@ from core.registry import labs_by_category
 from gui.control_panel import ControlPanel
 from ui_mainwindow import Ui_MainWindow
 import plugins
-
+from gui.metrics_dialog import MetricsDialog
 
 class MainWindow(QMainWindow):
     PREVIEW_MAX_SIDE = 1024             
@@ -76,6 +76,11 @@ class MainWindow(QMainWindow):
             for lab in labs:
                 action = submenu.addAction(lab.name)
                 action.triggered.connect(lambda checked=False, lab=lab: self._select_lab(lab))
+
+        # Меню «Анализ» (подменю «Фильтр»)
+        analysis_menu = self.ui.menuFilter.addMenu("Анализ")
+        self._action_metrics = analysis_menu.addAction("Количественные оценки…")
+        self._action_metrics.triggered.connect(self._on_metrics)
 
         # Действия
         self.ui.actionOpen.triggered.connect(self._on_open)
@@ -268,6 +273,12 @@ class MainWindow(QMainWindow):
             "PySide6, OpenCV, NumPy."
         )
     
+    def _on_metrics(self) -> None:
+        if not self.model.has_image:
+            return
+        dlg = MetricsDialog(self.model.image, self)
+        dlg.exec()
+        
         # ---------- зум ----------
     def eventFilter(self, obj, event) -> bool:
         if event.type() == QEvent.Type.Wheel:
