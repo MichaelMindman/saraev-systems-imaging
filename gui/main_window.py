@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt, QEvent, QThread
 from PySide6.QtGui import QPixmap, QImage, QColor
 from PySide6.QtWidgets import (
     QMainWindow, QFileDialog, QGraphicsScene, QGraphicsPixmapItem,
-    QMessageBox, QGraphicsView,
+    QMessageBox, QGraphicsView, QApplication,
 )
 
 from core.image_model import ImageModel
@@ -19,6 +19,8 @@ from ui_mainwindow import Ui_MainWindow
 import plugins
 from gui.metrics_dialog import MetricsDialog
 from gui.focus_dialog import FocusDialog
+from PySide6.QtGui import QAction, QActionGroup
+from gui.theme import load_theme, save_theme, apply_qss, apply_titlebar
 
 class MainWindow(QMainWindow):
     PREVIEW_MAX_SIDE = 1024             
@@ -31,6 +33,7 @@ class MainWindow(QMainWindow):
         self.resize(1200, 800)
 
         self.model = ImageModel()
+        self._dark_theme = load_theme()
         self._preview_image: np.ndarray | None = None
 
         self._busy = False
@@ -106,6 +109,8 @@ class MainWindow(QMainWindow):
 
         self._refresh_all()
         self.statusBar().showMessage("Готово. Файл → Открыть…")
+
+        self._setup_theme_actions()
 
     # ---------- выбор и применение плагина ----------
     def _select_lab(self, lab) -> None:
@@ -297,6 +302,54 @@ class MainWindow(QMainWindow):
         self._refresh_all()
         self.statusBar().showMessage(f"Открыт лучший кадр: {Path(path).name}")
 
+        
+        # ---------- тема ----------
+    def _setup_theme_actions(self) -> None:
+        self._action_theme_dark = QAction("Тёмная тема", self)
+        self._action_theme_dark.setCheckable(True)
+
+        self._action_theme_light = QAction("Светлая тема", self)
+        self._action_theme_light.setCheckable(True)
+
+        self._theme_group = QActionGroup(self)
+        self._theme_group.setExclusive(True)
+        self._theme_group.addAction(self._action_theme_dark)
+        self._theme_group.addAction(self._action_theme_light)
+
+        self.ui.menuWindows.addSeparator()
+        self.ui.menuWindows.addAction(self._action_theme_dark)
+        self.ui.menuWindows.addAction(self._action_theme_light)
+
+        if self._dark_theme:
+            self._action_theme_dark.setChecked(True)
+        else:
+            self._action_theme_light.setChecked(True)
+
+        self._action_theme_dark.triggered.connect(lambda: self._apply_theme(True))
+        self._action_theme_light.triggered.connect(lambda: self._apply_theme(False))
+
+    def _apply_theme(self, dark: bool) -> None:
+        if self._dark_theme == dark:
+            return
+        self._dark_theme = dark
+        save_theme(dark)
+
+        app = QApplication.instance()
+        if app is not None:
+            apply_qss(app, dark)
+            apply_titlebar(self, dark)
+
+        self._apply_view_background(dark)
+        self.statusBar().showMessage(
+            "Тёмная тема" if dark else "Светлая тема"
+        )
+
+    def _apply_view_background(self, dark: bool) -> None:
+        color = QColor("#2b2b2b") if dark else QColor("#e8e8e8")
+        for view in (self.ui.viewBefore, self.ui.viewAfter):
+            view.setBackgroundBrush(color)
+        
+        
         # ---------- зум ----------
     def eventFilter(self, obj, event) -> bool:
         if event.type() == QEvent.Type.Wheel:
