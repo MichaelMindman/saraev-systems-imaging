@@ -22,6 +22,11 @@ from gui.focus_dialog import FocusDialog
 from PySide6.QtGui import QAction, QActionGroup
 from gui.theme import load_theme, save_theme, apply_qss, apply_titlebar
 
+import rc_icons
+from gui.theme import (
+    load_theme, save_theme, apply_qss, apply_titlebar, apply_action_icons,
+)
+
 class MainWindow(QMainWindow):
     PREVIEW_MAX_SIDE = 1024             
 
@@ -34,7 +39,13 @@ class MainWindow(QMainWindow):
 
         self.model = ImageModel()
         self._dark_theme = load_theme()
+        _app = QApplication.instance()
+        if _app is not None:
+            apply_qss(_app, self._dark_theme)
+            
         self._preview_image: np.ndarray | None = None
+        self._setup_theme_actions()
+        self._setup_action_icons()
 
         self._busy = False
         self._thread: QThread | None = None
@@ -110,8 +121,7 @@ class MainWindow(QMainWindow):
         self._refresh_all()
         self.statusBar().showMessage("Готово. Файл → Открыть…")
 
-        self._setup_theme_actions()
-
+        
     # ---------- выбор и применение плагина ----------
     def _select_lab(self, lab) -> None:
         if self._busy:
@@ -340,6 +350,7 @@ class MainWindow(QMainWindow):
             apply_titlebar(self, dark)
 
         self._apply_view_background(dark)
+        apply_action_icons(self._icon_map, dark)
         self.statusBar().showMessage(
             "Тёмная тема" if dark else "Светлая тема"
         )
@@ -349,7 +360,21 @@ class MainWindow(QMainWindow):
         for view in (self.ui.viewBefore, self.ui.viewAfter):
             view.setBackgroundBrush(color)
         
-        
+    def _setup_action_icons(self) -> None:
+        self._icon_map = {
+            self.ui.actionOpen: ":/icons/open.png",
+            self.ui.actionSaveAs: ":/icons/save.png",
+            self.ui.actionUndo: ":/icons/undo.png",
+            self.ui.actionRedo: ":/icons/redo.png",
+            self.ui.actionZoomIn: ":/icons/zoom_in.png",
+            self.ui.actionZoomOut: ":/icons/zoom_out.png",
+            self.ui.actionZoom100: ":/icons/actual_size.png",
+            self.ui.actionFit: ":/icons/fit_screen.png",
+            self.ui.actionQuit: ":/icons/exit.png",
+    }
+        apply_action_icons(self._icon_map, self._dark_theme)
+
+    
         # ---------- зум ----------
     def eventFilter(self, obj, event) -> bool:
         if event.type() == QEvent.Type.Wheel:

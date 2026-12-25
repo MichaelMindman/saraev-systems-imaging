@@ -1,8 +1,7 @@
 import sys
-from pathlib import Path
-
 from PySide6.QtWidgets import QApplication
 from gui.main_window import MainWindow
+from gui.theme import load_theme, apply_qss, apply_titlebar
 
 
 def main() -> int:
@@ -10,12 +9,13 @@ def main() -> int:
     app.setStyle("Fusion")
     app.setApplicationName("Saraev Systems")
 
-    qss_path = Path(__file__).with_name("style.qss")
-    if qss_path.exists():
-        app.setStyleSheet(qss_path.read_text(encoding="utf-8"))
+    dark = load_theme()
+    apply_qss(app, dark)
 
     window = MainWindow()
     window.show()
+    apply_titlebar(window, dark)
+
     return app.exec()
 
 
