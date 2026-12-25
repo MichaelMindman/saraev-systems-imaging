@@ -53,6 +53,26 @@ class ImageModel:
         self.entries = [HistoryEntry(f"Открыт {p.name}", img)]
         self.position = 0
 
+    def save(self, path: str | Path) -> Path:
+        """Сохранить текущее изображение (состояние «После») в файл.
+        Возвращает фактический путь (с добавленным расширением, если его не было).
+        """
+        if not self.has_image:
+            raise ValueError("Нет изображения для сохранения")
+        p = Path(path)
+        ext = p.suffix.lower()
+        if not ext:
+            ext = ".png"
+            p = p.with_suffix(ext)
+        params = []
+        if ext in (".jpg", ".jpeg"):
+            params = [cv2.IMWRITE_JPEG_QUALITY, 95]
+        ok, buf = cv2.imencode(ext, self.image, params)
+        if not ok:
+            raise ValueError(f"Не удалось сохранить изображение: {p}")
+        buf.tofile(str(p))          # tofile — чтобы работали пути с кириллицей
+        return p
+
     def apply(self, label: str, new_image: np.ndarray) -> None:
         """Применить операцию: обрезать «будущее» и добавить новую запись."""
         if not self.has_image:

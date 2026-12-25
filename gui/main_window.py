@@ -42,7 +42,7 @@ class MainWindow(QMainWindow):
         _app = QApplication.instance()
         if _app is not None:
             apply_qss(_app, self._dark_theme)
-            
+
         self._preview_image: np.ndarray | None = None
         self._setup_theme_actions()
         self._setup_action_icons()
@@ -107,9 +107,7 @@ class MainWindow(QMainWindow):
         self.ui.actionUndo.triggered.connect(self._on_undo)
         self.ui.actionRedo.triggered.connect(self._on_redo)
         self.ui.actionReset.triggered.connect(self._on_reset)
-        self.ui.actionSaveAs.triggered.connect(
-            lambda: self.statusBar().showMessage("Сохранить как — будет позже")
-        )
+        self.ui.actionSaveAs.triggered.connect(self._on_save_as)
         
         self.ui.actionZoomIn.triggered.connect(self._zoom_in)
         self.ui.actionZoomOut.triggered.connect(self._zoom_out)
@@ -277,6 +275,27 @@ class MainWindow(QMainWindow):
         if self.model.reset():
             self._refresh_all()
             self.statusBar().showMessage("Сброшено к исходному")
+
+    def _on_save_as(self) -> None:
+        if not self.model.has_image:
+            return
+        if self.model.path is not None:
+            default = f"{self.model.path.stem}_out.png"
+        else:
+            default = "image_out.png"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Сохранить как", default,
+            "PNG (*.png);;JPEG (*.jpg *.jpeg);;BMP (*.bmp);;TIFF (*.tif *.tiff);;Все файлы (*)",
+        )
+        if not path:
+            return
+        try:
+            saved = self.model.save(path)
+        except Exception as exc:
+            QMessageBox.critical(self, "Ошибка сохранения", str(exc))
+            return
+        self.model.path = saved
+        self.statusBar().showMessage(f"Сохранено: {saved.name}")
 
     def _on_history_row_changed(self, row: int) -> None:
         if row < 0:
