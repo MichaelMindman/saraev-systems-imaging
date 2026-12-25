@@ -18,6 +18,7 @@ from gui.control_panel import ControlPanel
 from ui_mainwindow import Ui_MainWindow
 import plugins
 from gui.metrics_dialog import MetricsDialog
+from gui.focus_dialog import FocusDialog
 
 class MainWindow(QMainWindow):
     PREVIEW_MAX_SIDE = 1024             
@@ -81,6 +82,9 @@ class MainWindow(QMainWindow):
         analysis_menu = self.ui.menuFilter.addMenu("Анализ")
         self._action_metrics = analysis_menu.addAction("Количественные оценки…")
         self._action_metrics.triggered.connect(self._on_metrics)
+        self._action_autofocus = analysis_menu.addAction(
+            "Автофокус (Diagonal Laplacian)…")
+        self._action_autofocus.triggered.connect(self._on_autofocus)
 
         # Действия
         self.ui.actionOpen.triggered.connect(self._on_open)
@@ -278,7 +282,21 @@ class MainWindow(QMainWindow):
             return
         dlg = MetricsDialog(self.model.image, self)
         dlg.exec()
-        
+
+    def _on_autofocus(self) -> None:
+        dlg = FocusDialog(self)
+        dlg.open_best_requested.connect(self._on_open_best_frame)
+        dlg.exec()
+
+    def _on_open_best_frame(self, path: str) -> None:
+        try:
+            self.model.load(path)
+        except Exception as exc:
+            QMessageBox.critical(self, "Ошибка", str(exc))
+            return
+        self._refresh_all()
+        self.statusBar().showMessage(f"Открыт лучший кадр: {Path(path).name}")
+
         # ---------- зум ----------
     def eventFilter(self, obj, event) -> bool:
         if event.type() == QEvent.Type.Wheel:
