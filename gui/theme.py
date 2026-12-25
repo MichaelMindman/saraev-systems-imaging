@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt
+from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SETTINGS_ORG = "SaraevSystems"
@@ -64,3 +65,30 @@ def apply_titlebar(window, dark: bool) -> None:
             )
     except Exception:
         pass
+
+
+
+def tinted_icon(path: str, color: str) -> QIcon:
+    """Загрузить PNG и перекрасить в заданный цвет (для тёмной/светлой темы)."""
+    pm = QPixmap(path)
+    if pm.isNull():
+        return QIcon()
+    tinted = QPixmap(pm.size())
+    tinted.fill(QColor(0, 0, 0, 0))
+    painter = QPainter(tinted)
+    painter.drawPixmap(0, 0, pm)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    painter.fillRect(tinted.rect(), QColor(color))
+    painter.end()
+    return QIcon(tinted)
+
+
+def icon_color_for_theme(dark: bool) -> str:
+    return "#e6e6e6" if dark else "#333333"
+
+
+def apply_action_icons(actions: dict, dark: bool) -> None:
+    """Навесить иконки на QAction'ы: {action: path в ресурсах}."""
+    color = icon_color_for_theme(dark)
+    for action, path in actions.items():
+        action.setIcon(tinted_icon(path, color))

@@ -1,0 +1,13 @@
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource>
+    <file>icons/open.png</file>
+    <file>icons/save.png</file>
+    <file>icons/undo.png</file>
+    <file>icons/redo.png</file>
+    <file>icons/zoom_in.png</file>
+    <file>icons/zoom_out.png</file>
+    <file>icons/actual_size.png</file>
+    <file>icons/fit_screen.png</file>
+    <file>icons/exit.png</file>
+</qresource>
+</RCC>
