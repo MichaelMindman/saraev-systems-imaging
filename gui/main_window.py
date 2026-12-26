@@ -9,7 +9,7 @@ from PySide6.QtCore import Qt, QEvent, QThread
 from PySide6.QtGui import QPixmap, QImage, QColor
 from PySide6.QtWidgets import (
     QMainWindow, QFileDialog, QGraphicsScene, QGraphicsPixmapItem,
-    QMessageBox, QGraphicsView, QApplication,
+    QMessageBox, QGraphicsView, QApplication, QLabel
 )
 
 from core.image_model import ImageModel
@@ -37,6 +37,13 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Saraev Systems — Imaging")
         self.resize(1200, 800)
 
+        self._status_xy = QLabel("x: —  y: —")
+        self._status_zoom = QLabel("100%")
+        self._status_xy.setMinimumWidth(140)
+        self._status_zoom.setMinimumWidth(70)
+        self.statusBar().addPermanentWidget(self._status_xy)
+        self.statusBar().addPermanentWidget(self._status_zoom)
+
         self.model = ImageModel()
         self._dark_theme = load_theme()
         _app = QApplication.instance()
@@ -61,6 +68,10 @@ class MainWindow(QMainWindow):
             view.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
             view.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
             view.setBackgroundBrush(QColor("#2b2b2b"))
+            view.setMouseTracking(True)              
+            view.viewport().setMouseTracking(True) 
+            view.viewport().installEventFilter(self)  
+             
 
         # Зум колесом (перехватываем wheel до QGraphicsView)
         self.ui.viewBefore.viewport().installEventFilter(self)
@@ -187,6 +198,7 @@ class MainWindow(QMainWindow):
         self.ui.viewAfter.fitInView(
             self._item_after, Qt.AspectRatioMode.KeepAspectRatio
         )
+        self._update_zoom_label()
 
     def _clear_preview(self) -> None:                          
         if self._preview_image is not None:
@@ -396,6 +408,26 @@ class MainWindow(QMainWindow):
     
         # ---------- зум ----------
     def eventFilter(self, obj, event) -> bool:
+        if event.type() == QEvent.Type.MouseMove:
+            view = None
+            if obj is self.ui.viewBefore.viewport():
+                view = self.ui.viewBefore
+            elif obj is self.ui.viewAfter.viewport():
+                view = self.ui.viewAfter
+            if view is not None:
+                scene_pos = view.mapToScene(event.position().toPoint())
+                if self.model.has_image:
+                    h, w = self.model.image.shape[:2]
+                    x = int(scene_pos.x())
+                    y = int(scene_pos.y())
+                    if 0 <= x < w and 0 <= y < h:
+                        self._status_xy.setText(f"x: {x}  y: {y}")
+                    else:
+                        self._status_xy.setText("x: —  y: —")
+                else:
+                    self._status_xy.setText("x: —  y: —")
+            return False
+
         if event.type() == QEvent.Type.Wheel:
             view = None
             if obj is self.ui.viewBefore.viewport():
@@ -414,16 +446,20 @@ class MainWindow(QMainWindow):
                              else self.ui.viewBefore)
                     other.setTransform(view.transform())
                     other.centerOn(scene_pos)
+                    self._update_zoom_label()      # ← добавить
                     return True
+
         return super().eventFilter(obj, event)
 
     def _zoom_in(self) -> None:
         for view in (self.ui.viewBefore, self.ui.viewAfter):
             view.scale(1.15, 1.15)
+            self._update_zoom_label()
 
     def _zoom_out(self) -> None:
         for view in (self.ui.viewBefore, self.ui.viewAfter):
             view.scale(1 / 1.15, 1 / 1.15)
+            self._update_zoom_label()
 
     def _zoom_100(self) -> None:
         for view, item in (
@@ -434,6 +470,8 @@ class MainWindow(QMainWindow):
             if item is not None:
                 view.centerOn(item)
 
+            self._update_zoom_label()
+
     def _zoom_fit(self) -> None:
         for view, item in (
             (self.ui.viewBefore, self._item_before),
@@ -442,9 +480,19 @@ class MainWindow(QMainWindow):
             if item is not None:
                 view.fitInView(item, Qt.AspectRatioMode.KeepAspectRatio)
 
+            self._update_zoom_label()
+    
+    def _update_zoom_label(self) -> None:
+        if not hasattr(self, "_status_zoom"):
+            return
+        scale = self.ui.viewAfter.transform().m11()
+        self._status_zoom.setText(f"{scale * 100:.0f}%")
+
     # ---------- обновление интерфейса ----------
     def _refresh_all(self) -> None:
-        self._preview_image = None      # сбросить превью
+        self._preview_image = None
+        if hasattr(self, "_status_xy"):
+            self._status_xy.setText("x: —  y: —")
         self._update_views()
         self._update_history_panel()
         self._update_actions()
@@ -468,6 +516,7 @@ class MainWindow(QMainWindow):
             (self.ui.viewAfter, self._item_after),
         ):
             view.fitInView(item, Qt.AspectRatioMode.KeepAspectRatio)
+        self._update_zoom_label()
 
     @staticmethod
     def _to_pixmap(bgr) -> QPixmap:
