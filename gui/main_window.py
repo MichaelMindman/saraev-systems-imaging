@@ -26,6 +26,7 @@ import rc_icons
 from gui.theme import (
     load_theme, save_theme, apply_qss, apply_titlebar, apply_action_icons,
 )
+from gui.help_dialog import HelpDialog
 
 class MainWindow(QMainWindow):
     PREVIEW_MAX_SIDE = 1024             
@@ -53,6 +54,7 @@ class MainWindow(QMainWindow):
         self._preview_image: np.ndarray | None = None
         self._setup_theme_actions()
         self._setup_action_icons()
+        self._setup_help_action()
 
         self._busy = False
         self._thread: QThread | None = None
@@ -316,12 +318,26 @@ class MainWindow(QMainWindow):
             self._refresh_all()
 
     def _on_about(self) -> None:
-        QMessageBox.about(
-            self, "О программе",
-            "Saraev Systems — Imaging\n\n"
-            "Учебный проект по обработке изображений (ЦОС).\n"
-            "PySide6, OpenCV, NumPy."
-        )
+        from PySide6.QtCore import qVersion
+        about = (
+            "<h3>Saraev Systems — Imaging</h3>"
+            "<p><b>Версия:</b> ver = QApplication.instance().applicationVersion()<br>"
+            "<b>Назначение:</b> обработка изображений (фильтрация, шум, "
+            "морфология, границы, контуры, геометрия, контрастирование, "
+            "анализ качества, автофокус)</p>"
+            "<p><b>Автор:</b> Михаил Сараев<br>"
+            "<p><b>Дисциплины (модули):</b> системы технического "
+            "зрения; теория информации и цифровая обработка сигналов; "
+            "методы и алгоритмы обработки изображений</p>"
+            "<p><b>Технологии:</b> PySide6 {qt}, OpenCV, NumPy, Python<br>"
+            "<b>Лицензия:</b> MIT (см. LICENSE)<br>"
+            "<b>Электронная почта:</b> MixailR@mail.ru<br>"
+            "<b>Репозиторий:</b> "
+            "<a href='https://github.com/MichaelMindman/saraev-systems-imaging'>"
+            "github.com/MichaelMindman/saraev-systems-imaging</a></p>"
+            "<p style='color:gray;'>© 2026 Михаил Сараев</p>"
+        ).format(qt=qVersion())
+        QMessageBox.about(self, "О программе", about)
     
     def _on_metrics(self) -> None:
         if not self.model.has_image:
@@ -368,6 +384,26 @@ class MainWindow(QMainWindow):
 
         self._action_theme_dark.triggered.connect(lambda: self._apply_theme(True))
         self._action_theme_light.triggered.connect(lambda: self._apply_theme(False))
+
+    def _setup_help_action(self) -> None:
+        self._action_help = QAction("Возможности ПО", self)
+        self._action_help.triggered.connect(self._on_help)
+
+        menu = None
+        for act in self.ui.menubar.actions():
+            m = act.menu()
+            if m is not None and m.title().replace("&", "").strip() == "Справка":
+                menu = m
+                break
+        if menu is None:
+            menu = getattr(self.ui, "menuHelp", None)
+        if menu is not None:
+            menu.addAction(self._action_help)
+
+    def _on_help(self) -> None:
+        dlg = HelpDialog(self._dark_theme, self)
+        dlg.exec()
+
 
     def _apply_theme(self, dark: bool) -> None:
         if self._dark_theme == dark:
