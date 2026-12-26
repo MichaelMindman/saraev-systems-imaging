@@ -41,6 +41,7 @@ jobs:
       - name: Build (PyInstaller)
         run: >
           pyinstaller --noconfirm --windowed --name SaraevSystems
+          --collect-submodules plugins
           --add-data "style_dark.qss${{ matrix.sep }}."
           --add-data "style_light.qss${{ matrix.sep }}."
           --add-data "icons${{ matrix.sep }}icons"
