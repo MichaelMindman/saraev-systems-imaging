@@ -8,6 +8,7 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     app.setApplicationName("Saraev Systems")
+    app.setApplicationVersion("1.0.0")
 
     dark = load_theme()
     apply_qss(app, dark)

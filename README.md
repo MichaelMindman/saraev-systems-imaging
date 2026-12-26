@@ -3,6 +3,11 @@
 [![build](https://github.com/MichaelMindman/saraev-systems-imaging/actions/workflows/build.yml/badge.svg)](https://github.com/MichaelMindman/saraev-systems-imaging/actions/workflows/build.yml)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![PySide6](https://img.shields.io/badge/PySide6-6.12-green)](https://doc.qt.io/qtforpython-6/)
+![DSP](https://img.shields.io/badge/DSP-Image%20Processing-blueviolet)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+
+
 
 Десктопное приложение для обработки изображений (цифровая обработка сигналов / системы
 технического зрения), собранное на **PySide6**. В одном инструменте — лабораторные
