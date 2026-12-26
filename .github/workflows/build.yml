@@ -1,0 +1,53 @@
+name: build
+
+on:
+  workflow_dispatch:          # кнопка «Run workflow» вручную
+  push:
+    tags: ["v*"]              # при пуше тега v1.0 и т.п.
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: SaraevSystems-Windows
+            sep: ";"
+          - os: ubuntu-latest
+            artifact: SaraevSystems-Linux
+            sep: ":"
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Generate UI and resources
+        run: |
+          pyside6-uic mainwindow.ui -o ui_mainwindow.py
+          pyside6-rcc icons.qrc -o rc_icons.py
+
+      - name: Build (PyInstaller)
+        run: >
+          pyinstaller --noconfirm --windowed --name SaraevSystems
+          --add-data "style_dark.qss${{ matrix.sep }}."
+          --add-data "style_light.qss${{ matrix.sep }}."
+          --add-data "icons${{ matrix.sep }}icons"
+          main.py
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/
