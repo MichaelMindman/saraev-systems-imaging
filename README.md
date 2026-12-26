@@ -167,5 +167,7 @@ saraev-systems-imaging/
 
 ## Лицензия
 
-Учебный проект. Код — свободно используется в ознакомительных целях. Иконки —
-Material Icons (Google, Apache 2.0).
+Код распространяется по лицензии [MIT](LICENSE) — свободное использование,
+изменение и распространение с сохранением копирайта.
+
+Иконки — [Material Icons](https://fonts.google.com/icons) (Google, Apache 2.0).
