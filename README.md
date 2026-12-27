@@ -169,21 +169,36 @@ saraev-systems-imaging/
      → _to_pixmap → QPixmap → QGraphicsScene → QGraphicsView
 ```
 
-## Что изучено / реализовано
+**Live-превью (`lab.live = True`)** — параллельный путь, история не меняется:
+
+```
+слайдер → ControlPanel._debounce(200 мс) → _on_preview_lab
+        → _downscale_for_preview(model.image)   (≤1024 px)
+        → lab.func(src, **params) → _show_after()   [только viewAfter]
+```
+
+**Сохранение:** `model.save(path)` → `cv2.imencode(ext, image)` → `buf.tofile(path)`
+(обход `cv2.imwrite` — работает с кириллицей в пути).
+
+## Что реализовано
 
 - **PySide6**: QtWidgets, Qt Designer (`.ui`), `pyside6-uic`, `pyside6-rcc`, сигналы и
   слоты, `QGraphicsView` (зум/пан), `QDockWidget`, `QAction`, `QSettings`, QSS,
   `QThread` + `Signal`/`Slot` между потоками, Model/View (`QAbstractTableModel`),
-  `QImage`/`QPixmap`.
-- **ЦОС/СТЗ** (свои реализации): линейный, сигма- и билатеральный фильтры, Retinex SSR/
-  MSR, морфология, Превитт/Собель, кусочно-линейная аппроксимация контуров (Moore +
-  RDP), аффинные и проективные (гомография) преобразования, дисторсия Брауна, линейное
-  контрастирование и эквализация, интегральные изображения (локальное СКО),
-  количественные оценки (Kn, N, L_average, Sigma, Entropy, IQI), автофокус
-  Diagonal Laplacian.
-- **Инженерия**: plugin registry, рефакторинг с тестами логики, CI (GitHub Actions,
-  Windows + Linux), автоматическая сборка PyInstaller, тёмная/светлая тема, иконки,
-  история с undo/redo.
+  `QImage`/`QPixmap`, превью и сохранение.
+- **ЦОС/СТЗ** (свои реализации): шум (белый гауссов, соль и перец); линейный,
+  сигма- и билатеральный фильтры; Retinex SSR/MSR; морфология; Превитт/Собель;
+  кусочно-линейная аппроксимация контуров (Moore + RDP); аффинные и проективные
+  (гомография) преобразования; дисторсия Брауна; линейное контрастирование и
+  эквализация; интегральные изображения (локальное СКО); количественные оценки
+  (Kn, N, L_average, Sigma, Entropy, IQI); автофокус Diagonal Laplacian.
+- **Инженерия**: plugin registry (`@register_lab`, `ParamSpec` → автогенерация формы);
+  тесты `pytest` + `pytest-qt` (12 шт.: `core`, `plugins`, `gui`); CI (GitHub Actions,
+  Windows + Linux, `QT_QPA_PLATFORM=offscreen`, тесты → PyInstaller); PyInstaller
+  (`--collect-submodules plugins`, `--add-data` для QSS/icons); `QSettings` (тема
+  между запусками); QSS-темы + DWM title bar (Windows); иконки Material Icons
+  (`.qrc` + `pyside6-rcc`); `__init__.py` с `frozen`-веткой (явные импорты для
+  PyInstaller); история с undo/redo/сброс.
 
 ## Ограничения
 
