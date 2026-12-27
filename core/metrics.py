@@ -10,7 +10,7 @@ def _to_gray(image: np.ndarray) -> np.ndarray:
     b = image[..., 0].astype(np.float32)
     g = image[..., 1].astype(np.float32)
     r = image[..., 2].astype(np.float32)
-    gray = 0.3 * r + 0.59 * g + 0.11 * b
+    gray = np.round(0.3 * r + 0.59 * g + 0.11 * b)
     return np.clip(gray, 0, 255).astype(np.uint8)
 
 
