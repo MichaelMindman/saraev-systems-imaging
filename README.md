@@ -57,7 +57,6 @@
   сохраняются в `QSettings`.
 
 ## Запуск
-
 ### Из исходников (Windows / Linux / macOS)
 
 Требуется Python 3.10+.
@@ -83,6 +82,17 @@ python main.py
 `ui_mainwindow.py` и `rc_icons.py` — генерируются из `mainwindow.ui` и `icons.qrc`, в
 репозиторий не коммитятся (см. `.gitignore`).
 
+### Тесты (опционально)
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+12 тестов: `core` (ImageModel, гомография, метрики, автофокус), `plugins` (реестр,
+структура `LabSpec`/`ParamSpec`), `gui` (smoke через `pytest-qt`). Те же тесты
+прогоняются в CI перед сборкой (`QT_QPA_PLATFORM=offscreen`).
+
 ### Готовые сборки
 
 Собираются автоматически в **GitHub Actions** (workflow [`build`](../../actions/workflows/build.yml))
@@ -100,28 +110,45 @@ python main.py
 
 ```
 saraev-systems-imaging/
-├── main.py                  точка входа: QApplication + тема
-├── mainwindow.ui            исходник интерфейса (Qt Designer)
+├── main.py                      точка входа: QApplication + тема + версия
+├── mainwindow.ui                исходник интерфейса (Qt Designer)
 ├── style_dark.qss / style_light.qss
-├── icons.qrc + icons/       иконки (Material Icons, Google)
-├── core/                    логика без Qt
-│   ├── image_model.py       ImageModel + HistoryEntry (история, undo/redo)
-│   ├── registry.py          ParamSpec, LabSpec, @register_lab, реестр
-│   ├── metrics.py           количественные оценки (Kn, Sigma, Entropy, IQI…)
-│   └── focus.py             Diagonal Laplacian (автофокус)
-├── plugins/                 плагины (чистые функции ndarray → ndarray)
-│   ├── __init__.py          load_all() (walk_packages в dev, явные импорты во frozen)
-│   ├── filtering/           median, gaussian, invert, linear_filter, noise,
-│   │                        sigma_filter, bilateral, retinex, morphology,
-│   │                        edges, contours, contrast, integral
-│   └── geometry/            affine, homography, distortion
-└── gui/                     Qt-слой
-    ├── main_window.py       MainWindow: связка модели, панели, меню, доков, сцен
-    ├── control_panel.py     ControlPanel: динамическая форма параметров + превью
-    ├── worker.py            FilterWorker (QThread)
-    ├── theme.py             QSS, color scheme, DWM title bar, перекраска иконок
-    ├── metrics_dialog.py    диалог количественных оценок + гистограмма
-    └── focus_dialog.py      диалог автофокуса (focal stack, график)
+├── icons.qrc + icons/           иконки (Material Icons, Google)
+├── requirements.txt             зависимости пользователя
+├── requirements-dev.txt         зависимости разработки (pytest, pytest-qt)
+├── pytest.ini                   pythonpath=., testpaths=tests
+├── LICENSE                      MIT
+├── README.md
+├── doc/                         скриншоты + demo.gif
+│
+├── .github/workflows/build.yml  CI: Windows + Linux, тесты, PyInstaller
+│
+├── core/                        логика без Qt
+│   ├── image_model.py           ImageModel + HistoryEntry (история, undo/redo, save)
+│   ├── registry.py              ParamSpec, LabSpec, @register_lab, реестр
+│   ├── metrics.py               количественные оценки (Kn, N, L_average, Sigma, Entropy, IQI)
+│   └── focus.py                 Diagonal Laplacian (автофокус, focal stack)
+│
+├── plugins/                     плагины (чистые функции ndarray → ndarray)
+│   ├── __init__.py              load_all() (walk_packages в dev, явные импорты во frozen)
+│   ├── filtering/               median, gaussian, invert, linear_filter, noise,
+│   │                            sigma_filter, bilateral, retinex, morphology,
+│   │                            edges, contours, contrast, integral
+│   └── geometry/                affine, homography, distortion
+│
+├── gui/                         Qt-слой
+│   ├── main_window.py           MainWindow: связка модели, панели, меню, доков, сцен
+│   ├── control_panel.py         ControlPanel: динамическая форма параметров + превью
+│   ├── worker.py                FilterWorker (QThread)
+│   ├── theme.py                 QSS, color scheme, DWM title bar, перекраска иконок
+│   ├── metrics_dialog.py        диалог количественных оценок + гистограмма
+│   ├── focus_dialog.py          диалог автофокуса (focal stack, график)
+│   └── help_dialog.py           справка «Возможности ПО» (таблица фильтров из реестра)
+│
+└── tests/                       pytest + pytest-qt
+    ├── test_core.py             ImageModel, гомография, метрики, контраст, автофокус
+    ├── test_plugins.py          реестр, структура LabSpec/ParamSpec, медиана/инверсия
+    └── test_gui.py              MainWindow smoke: открытие → apply → undo/redo, preview
 ```
 
 **Правила:**
