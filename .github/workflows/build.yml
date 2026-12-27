@@ -38,6 +38,13 @@ jobs:
           pyside6-uic mainwindow.ui -o ui_mainwindow.py
           pyside6-rcc icons.qrc -o rc_icons.py
 
+      - name: Run tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          pip install -r requirements-dev.txt
+          pytest -q
+
       - name: Build (PyInstaller)
         run: >
           pyinstaller --noconfirm --windowed --name SaraevSystems
