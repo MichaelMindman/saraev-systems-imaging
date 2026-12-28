@@ -1,43 +1,63 @@
 from __future__ import annotations
+
 from pathlib import Path
 
-import cv2                              
-import numpy as np                      
-from gui.worker import FilterWorker 
+import cv2
+import numpy as np
 
-from PySide6.QtCore import Qt, QEvent, QThread
-from PySide6.QtGui import QPixmap, QImage, QColor
+from PySide6.QtCore import QEvent, QThread, Qt
+from PySide6.QtGui import (
+    QAction,
+    QActionGroup,
+    QColor,
+    QImage,
+    QPixmap,
+)
 from PySide6.QtWidgets import (
-    QMainWindow, QFileDialog, QGraphicsScene, QGraphicsPixmapItem,
-    QMessageBox, QGraphicsView, QApplication, QLabel
+    QApplication,
+    QFileDialog,
+    QGraphicsPixmapItem,
+    QGraphicsScene,
+    QGraphicsView,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
 )
 
+import plugins
+import rc_icons  # noqa: F401 — регистрация ресурсов :/icons/*
 from core.image_model import ImageModel
 from core.registry import labs_by_category
 from gui.control_panel import ControlPanel
-from ui_mainwindow import Ui_MainWindow
-import plugins
-from gui.metrics_dialog import MetricsDialog
 from gui.focus_dialog import FocusDialog
-from PySide6.QtGui import QAction, QActionGroup
-from gui.theme import load_theme, save_theme, apply_qss, apply_titlebar
-
-import rc_icons
-from gui.theme import (
-    load_theme, save_theme, apply_qss, apply_titlebar, apply_action_icons,
-)
 from gui.help_dialog import HelpDialog
+from gui.metrics_dialog import MetricsDialog
+from gui.theme import (
+    apply_action_icons,
+    apply_qss,
+    apply_titlebar,
+    load_theme,
+    save_theme,
+)
+from gui.worker import FilterWorker
+from ui_mainwindow import Ui_MainWindow
 
 class MainWindow(QMainWindow):
+    """«Главное окно: связка модели, панели, меню, доков, сцен»; 
+    ключевые методы — _on_apply_lab, _on_preview_lab, _on_open,
+      _refresh_all, eventFilter — по строке"""
     PREVIEW_MAX_SIDE = 1024             
 
     def __init__(self) -> None:
         super().__init__()
+
+        # Create user interface main window
         self.ui = Ui_MainWindow()
         self.ui.setupUi(self)
         self.setWindowTitle("Saraev Systems — Imaging")
         self.resize(1200, 800)
 
+        # Starting fill: statusBar, coordinate (x, y)
         self._status_xy = QLabel("x: —  y: —")
         self._status_zoom = QLabel("100%")
         self._status_xy.setMinimumWidth(140)
@@ -45,17 +65,20 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self._status_xy)
         self.statusBar().addPermanentWidget(self._status_zoom)
 
+        # Create empty ImageModel, take back QApplication from main.py
         self.model = ImageModel()
         self._dark_theme = load_theme()
         _app = QApplication.instance()
         if _app is not None:
             apply_qss(_app, self._dark_theme)
 
+        # Set live preview, theme,  icon, help
         self._preview_image: np.ndarray | None = None
         self._setup_theme_actions()
         self._setup_action_icons()
         self._setup_help_action()
 
+        # Busy flag, True -> QThread working
         self._busy = False
         self._thread: QThread | None = None
         self._worker: FilterWorker | None = None
@@ -66,6 +89,7 @@ class MainWindow(QMainWindow):
         self.scene_after = QGraphicsScene(self)
         self.ui.viewBefore.setScene(self.scene_before)
         self.ui.viewAfter.setScene(self.scene_after)
+        # One set up for both view Before/After
         for view in (self.ui.viewBefore, self.ui.viewAfter):
             view.setDragMode(QGraphicsView.DragMode.ScrollHandDrag)
             view.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
@@ -95,8 +119,8 @@ class MainWindow(QMainWindow):
         plugins.load_all()
         self.control = ControlPanel(self)
         self.ui.dockOperations.setWidget(self.control)
-        self.control.apply_requested.connect(self._on_apply_lab)
-        self.control.preview_requested.connect(self._on_preview_lab)   
+        self.control.apply_requested.connect(self._on_apply_lab) # apply: sugnal->slot
+        self.control.preview_requested.connect(self._on_preview_lab) # change preview   
 
         # Меню «Фильтр» из реестра
         for category, labs in labs_by_category().items():
@@ -133,7 +157,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Готово. Файл → Открыть…")
 
         
-    # ---------- выбор и применение плагина ----------
+    # ---------- выбор и применение плагина в меню  ----------
     def _select_lab(self, lab) -> None:
         if self._busy:
             return
@@ -141,6 +165,7 @@ class MainWindow(QMainWindow):
         self.control.set_lab(lab)
         self.statusBar().showMessage(f"Выбран фильтр: {lab.name}")
 
+    # Prepare for apply filter
     def _on_apply_lab(self, lab, params) -> None:
         if not self.model.has_image or self._busy:
             return
@@ -148,6 +173,7 @@ class MainWindow(QMainWindow):
         self._set_busy(True)
         self.statusBar().showMessage(f"Обработка: {lab.name}…")
 
+        # Creat thread
         thread = QThread(self)
         worker = FilterWorker(lab.func, self.model.image.copy(), params)
         worker.moveToThread(thread)
@@ -161,17 +187,17 @@ class MainWindow(QMainWindow):
         thread.finished.connect(thread.deleteLater)
         thread.finished.connect(self._on_thread_finished)
 
+        # Create reference (for save object) and start thread
         self._thread = thread
         self._worker = worker
         thread.start()
 
     # ---------- предпросмотр (real-time preview) ----------
     def _on_preview_lab(self, lab, params) -> None:  
+        # Background processing → exit
         if not self.model.has_image or self._busy:
             return 
-                 
-        if not self.model.has_image:
-            return
+
         try:
             src = self._downscale_for_preview(self.model.image)
             result = lab.func(src.copy(), **params)
@@ -182,6 +208,7 @@ class MainWindow(QMainWindow):
         self._show_after(result)
         self.statusBar().showMessage(f"Предпросмотр: {lab.name}")
 
+    # Standart format image on preview
     def _downscale_for_preview(self, bgr: np.ndarray) -> np.ndarray:   
         h, w = bgr.shape[:2]
         m = max(h, w)
@@ -194,6 +221,7 @@ class MainWindow(QMainWindow):
             interpolation=cv2.INTER_AREA,
         )
 
+    # Show image after 'filter'
     def _show_after(self, bgr: np.ndarray) -> None:            
         self.scene_after.clear()
         self._item_after = self.scene_after.addPixmap(self._to_pixmap(bgr))
@@ -202,11 +230,12 @@ class MainWindow(QMainWindow):
         )
         self._update_zoom_label()
 
+    # Clear preview befor use new filter
     def _clear_preview(self) -> None:                          
         if self._preview_image is not None:
             self._refresh_all()
 
-        # ---------- фоновый поток ----------
+        # Receives result from stream → writes to history → updates UI
     def _on_filter_done(self, result) -> None:
         lab = self._pending_lab
         self._pending_lab = None
@@ -216,16 +245,19 @@ class MainWindow(QMainWindow):
         self._refresh_all()
         self.statusBar().showMessage(f"Применено: {lab.name}")
 
+    # Catch error -> send in stream
     def _on_filter_error(self, message: str) -> None:
         self._pending_lab = None
         self.statusBar().showMessage(f"Ошибка фильтра: {message}")
         QMessageBox.critical(self, "Ошибка фильтра", message)
 
+    # Finish backgraund thread
     def _on_thread_finished(self) -> None:
         self._thread = None
         self._worker = None
         self._set_busy(False)
 
+    # Set on/off busyness
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
         self.control.setEnabled(not busy)
@@ -240,6 +272,7 @@ class MainWindow(QMainWindow):
         if not busy:
             self._update_actions()
 
+    # Returns "whether an action should be active" based on the model's state
     def _action_should_be_enabled(self, action) -> bool:
         if action is self.ui.actionUndo:
             return self.model.can_undo
@@ -345,11 +378,13 @@ class MainWindow(QMainWindow):
         dlg = MetricsDialog(self.model.image, self)
         dlg.exec()
 
+    # On autofocus
     def _on_autofocus(self) -> None:
         dlg = FocusDialog(self)
         dlg.open_best_requested.connect(self._on_open_best_frame)
         dlg.exec()
 
+    # On autofocus -> open  best frame of all in folder
     def _on_open_best_frame(self, path: str) -> None:
         try:
             self.model.load(path)
@@ -385,6 +420,7 @@ class MainWindow(QMainWindow):
         self._action_theme_dark.triggered.connect(lambda: self._apply_theme(True))
         self._action_theme_light.triggered.connect(lambda: self._apply_theme(False))
 
+    # Menu -> Help
     def _setup_help_action(self) -> None:
         self._action_help = QAction("Возможности ПО", self)
         self._action_help.triggered.connect(self._on_help)
@@ -400,11 +436,12 @@ class MainWindow(QMainWindow):
         if menu is not None:
             menu.addAction(self._action_help)
 
+    # Open help
     def _on_help(self) -> None:
         dlg = HelpDialog(self._dark_theme, self)
         dlg.exec()
 
-
+    # Applay to switch theme 
     def _apply_theme(self, dark: bool) -> None:
         if self._dark_theme == dark:
             return
@@ -422,11 +459,13 @@ class MainWindow(QMainWindow):
             "Тёмная тема" if dark else "Светлая тема"
         )
 
+    # Pain background: light/dark
     def _apply_view_background(self, dark: bool) -> None:
         color = QColor("#2b2b2b") if dark else QColor("#e8e8e8")
         for view in (self.ui.viewBefore, self.ui.viewAfter):
             view.setBackgroundBrush(color)
-        
+
+   # Repainted icon (after switch theme)     
     def _setup_action_icons(self) -> None:
         self._icon_map = {
             self.ui.actionOpen: ":/icons/open.png",
@@ -441,9 +480,10 @@ class MainWindow(QMainWindow):
     }
         apply_action_icons(self._icon_map, self._dark_theme)
 
-    
-        # ---------- зум ----------
+    # Zoom / Wheel
+    # Intercepting mouse/wheel input on the viewports of both views (Befor/After)
     def eventFilter(self, obj, event) -> bool:
+        # Get coordinate (x; y) from view
         if event.type() == QEvent.Type.MouseMove:
             view = None
             if obj is self.ui.viewBefore.viewport():
@@ -464,6 +504,7 @@ class MainWindow(QMainWindow):
                     self._status_xy.setText("x: —  y: —")
             return False
 
+        # Zoom cursor
         if event.type() == QEvent.Type.Wheel:
             view = None
             if obj is self.ui.viewBefore.viewport():
@@ -472,8 +513,8 @@ class MainWindow(QMainWindow):
                 view = self.ui.viewAfter
             if view is not None:
                 delta = event.angleDelta().y()
-                if delta != 0:
-                    factor = 1.15 if delta > 0 else 1 / 1.15
+                if delta != 0:                                              # Move whell?
+                    factor = 1.15 if delta > 0 else 1 / 1.15                # Zoom step +/-
                     scene_pos = view.mapToScene(event.position().toPoint())
                     view.scale(factor, factor)
                     view.centerOn(scene_pos)
@@ -482,11 +523,12 @@ class MainWindow(QMainWindow):
                              else self.ui.viewBefore)
                     other.setTransform(view.transform())
                     other.centerOn(scene_pos)
-                    self._update_zoom_label()      # ← добавить
+                    self._update_zoom_label()      
                     return True
 
         return super().eventFilter(obj, event)
 
+    # Zoom methods ( zoom_in, zoom_out, 100%, fit, update)
     def _zoom_in(self) -> None:
         for view in (self.ui.viewBefore, self.ui.viewAfter):
             view.scale(1.15, 1.15)
@@ -521,7 +563,7 @@ class MainWindow(QMainWindow):
     def _update_zoom_label(self) -> None:
         if not hasattr(self, "_status_zoom"):
             return
-        scale = self.ui.viewAfter.transform().m11()
+        scale = self.ui.viewAfter.transform().m11()         # viewAfter/viewBefor - synchronously
         self._status_zoom.setText(f"{scale * 100:.0f}%")
 
     # ---------- обновление интерфейса ----------
@@ -533,6 +575,7 @@ class MainWindow(QMainWindow):
         self._update_history_panel()
         self._update_actions()
 
+    # Clear and update view
     def _update_views(self) -> None:
         self.scene_before.clear()
         self.scene_after.clear()
@@ -554,71 +597,27 @@ class MainWindow(QMainWindow):
             view.fitInView(item, Qt.AspectRatioMode.KeepAspectRatio)
         self._update_zoom_label()
 
+    # Update list 'history'
+    def _update_history_panel(self) -> None:
+        self.ui.listHistory.blockSignals(True)      # Block signal
+        self.ui.listHistory.clear()
+        for entry in self.model.entries:
+            self.ui.listHistory.addItem(entry.label)
+        if self.model.has_image:
+            self.ui.listHistory.setCurrentRow(self.model.position)
+        self.ui.listHistory.blockSignals(False)     # Unblock signal
+
+    # Update actions (undo, redo, reset )
+    def _update_actions(self) -> None:
+        self.ui.actionUndo.setEnabled(self.model.can_undo)
+        self.ui.actionRedo.setEnabled(self.model.can_redo)
+        self.ui.actionReset.setEnabled(self.model.has_image and self.model.position > 0)
+
+    # BGR ndarray → QPixmap (for display in Qt)
     @staticmethod
     def _to_pixmap(bgr) -> QPixmap:
         rgb = bgr[:, :, ::-1].copy()
         h, w, _ = rgb.shape
         qimg = QImage(rgb.data, w, h, 3 * w, QImage.Format.Format_RGB888)
         return QPixmap.fromImage(qimg)
-
-    def _update_history_panel(self) -> None:
-        self.ui.listHistory.blockSignals(True)
-        self.ui.listHistory.clear()
-        for entry in self.model.entries:
-            self.ui.listHistory.addItem(entry.label)
-        if self.model.has_image:
-            self.ui.listHistory.setCurrentRow(self.model.position)
-        self.ui.listHistory.blockSignals(False)
-
-    def _update_actions(self) -> None:
-        self.ui.actionUndo.setEnabled(self.model.can_undo)
-        self.ui.actionRedo.setEnabled(self.model.can_redo)
-        self.ui.actionReset.setEnabled(self.model.has_image and self.model.position > 0)
-
-    
-        # ---------- фоновый поток ----------
-    def _on_filter_done(self, result) -> None:
-        lab = self._pending_lab
-        self._pending_lab = None
-        if lab is None:
-            return
-        self.model.apply(lab.name, result)
-        self._refresh_all()
-        self.statusBar().showMessage(f"Применено: {lab.name}")
-
-    def _on_filter_error(self, message: str) -> None:
-        self._pending_lab = None
-        self.statusBar().showMessage(f"Ошибка фильтра: {message}")
-        QMessageBox.critical(self, "Ошибка фильтра", message)
-
-    def _on_thread_finished(self) -> None:
-        self._thread = None
-        self._worker = None
-        self._set_busy(False)
-
-    def _set_busy(self, busy: bool) -> None:
-        self._busy = busy
-        self.control.setEnabled(not busy)
-        for action in (
-            self.ui.actionOpen,
-            self.ui.actionUndo,
-            self.ui.actionRedo,
-            self.ui.actionReset,
-            self.ui.actionSaveAs,
-        ):
-            action.setEnabled(not busy and self._action_should_be_enabled(action))
-        if not busy:
-            self._update_actions()
-
-    def _action_should_be_enabled(self, action) -> bool:
-        if action is self.ui.actionUndo:
-            return self.model.can_undo
-        if action is self.ui.actionRedo:
-            return self.model.can_redo
-        if action is self.ui.actionReset:
-            return self.model.has_image and self.model.position > 0
-        if action is self.ui.actionOpen:
-            return True
-        if action is self.ui.actionSaveAs:
-            return True
-        return True
+   
