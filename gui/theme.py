@@ -31,6 +31,7 @@ def apply_qss(app, dark: bool) -> None:
     else:
         app.setStyleSheet("")
 
+    # Цветовая схема (Qt 6.8+)
     try:
         hints = app.styleHints()
         if hasattr(hints, "setColorScheme"):
