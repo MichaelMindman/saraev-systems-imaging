@@ -5,7 +5,7 @@ from gui.theme import load_theme, apply_qss, apply_titlebar
 
 
 def main() -> int:
-    # Creat the application  (pass sys.argv for Qt CLI options)
+    # Create the application  (pass sys.argv for Qt CLI options)
     app = QApplication(sys.argv)
     # Basic style, name, version
     app.setStyle("Fusion")
@@ -18,7 +18,7 @@ def main() -> int:
 
     # Create main window (UI + model + plugins + menus + docks)
     window = MainWindow()
-    # SHow window
+    # Show window
     window.show()
     # Them titlebar
     apply_titlebar(window, dark)
