@@ -1,5 +1,11 @@
 # image_model.py
 
+# The responsibility of the image_model.py module is storing 
+# and managing the state of the edited image and its history (undo/redo). 
+# It is the "model" in the MVC sense: 
+# it knows what the image is and where in the history we currently stand, 
+# but not how to display it and how to process it.
+
 from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -9,35 +15,44 @@ import numpy as np
 
 @dataclass
 class HistoryEntry:
+    """HistoryEntry — «запись истории: подпись + снимок»"""
     label: str
     image: np.ndarray
 
 
 @dataclass
 class ImageModel:
+    """ImageModel — «документ + история с указателем position»"""
     entries: list[HistoryEntry] = field(default_factory=list)
     position: int = -1          # индекс текущей записи
     path: Path | None = None
 
     # --- состояние ---
+    # Is there a current image (position within individual records)?
+    # @property - turns a method into an attribute that can be accessed without parentheses:
     @property
     def has_image(self) -> bool:
         return 0 <= self.position < len(self.entries)
 
+    # Getter of the current image
     @property
     def image(self) -> np.ndarray | None:
         if not self.has_image:
             return None
         return self.entries[self.position].image
 
+    # Combination of “property-flag + refresh menu” 
+    # Go to back
     @property
     def can_undo(self) -> bool:
         return self.position > 0
 
+    # Go to forvard
     @property
     def can_redo(self) -> bool:
         return self.position + 1 < len(self.entries)
 
+    # List with all redords of history
     @property
     def history_labels(self) -> list[str]:
         return [e.label for e in self.entries]
@@ -74,7 +89,13 @@ class ImageModel:
         return p
 
     def apply(self, label: str, new_image: np.ndarray) -> None:
-        """Применить операцию: обрезать «будущее» и добавить новую запись."""
+        """Центральный метод undo/redo-архитектуры.
+
+        Применяет новую операцию: обрезает «отменённое будущее»
+        (записи после текущего position), добавляет новую запись
+        и сдвигает position на неё. Отменённые шаги теряются
+        безвозвратно — ветвление истории не поддерживается.
+        """
         if not self.has_image:
             return
         self.entries = self.entries[: self.position + 1]
@@ -93,12 +114,14 @@ class ImageModel:
         self.position += 1
         return True
 
+    # 'Jump' at history
     def goto(self, index: int) -> bool:
         if 0 <= index < len(self.entries):
             self.position = index
             return True
         return False
 
+    # Reset to origine image
     def reset(self) -> bool:
         """Вернуться к исходному изображению (первой записи)."""
         if not self.entries:
