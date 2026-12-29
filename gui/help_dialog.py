@@ -12,7 +12,7 @@ from core.registry import labs_by_category
 def _esc(text: str) -> str:
     return html.escape(str(text))
 
-
+# Format num for HTML
 def _fmt_num(x) -> str:
     try:
         return f"{float(x):g}"
@@ -154,10 +154,12 @@ def build_help_html(dark: bool = True) -> str:
 
 
 class HelpDialog(QDialog):
+    """Assembler dialog help """
     def __init__(self, dark: bool = True, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Возможности ПО")
         self.resize(900, 700)
+
 
         browser = QTextBrowser(self)
         browser.setOpenExternalLinks(True)
