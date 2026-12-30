@@ -37,6 +37,7 @@ def _histogram_pixmap(hist: np.ndarray, width: int = 700, height: int = 200) -> 
 
 
 class MetricsDialog(QDialog):
+    """Create window with dialog (metrics info)"""
     def __init__(self, image: np.ndarray, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Количественные оценки изображения")
@@ -44,6 +45,7 @@ class MetricsDialog(QDialog):
 
         m = compute_metrics(image)
 
+        # Set table widget
         table = QTableWidget(11, 2, self)
         table.setHorizontalHeaderLabels(["Параметр", "Значение"])
         table.verticalHeader().setVisible(False)
@@ -65,20 +67,25 @@ class MetricsDialog(QDialog):
             ("Entropy_n", f"{m['entropy_n']:.4f}"),
             ("ИПК (IQI)", f"{m['iqi']:.4f}"),
         ]
+
+        # Write row date
         for row, (name, value) in enumerate(rows):
             table.setItem(row, 0, QTableWidgetItem(name))
             table.setItem(row, 1, QTableWidgetItem(value))
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
 
+        # Creat histogram
         hist_label = QLabel("Гистограмма яркости (логарифмическая шкала)")
         hist_img = QLabel()
         hist_img.setAlignment(Qt.AlignmentFlag.AlignCenter)
         hist_img.setPixmap(_histogram_pixmap(m["histogram"], 700, 200))
 
+        # Creat button
         close_btn = QPushButton("Закрыть")
         close_btn.clicked.connect(self.accept)
 
+        # Creat vertiral box layout
         layout = QVBoxLayout(self)
         layout.addWidget(table)
         layout.addWidget(hist_label)

@@ -75,6 +75,7 @@ def _plot_scores(scores: list[float], width: int = 560,
 
 
 class FocusDialog(QDialog):
+    """Class for create window dialog for focus method"""
     open_best_requested = Signal(str)
 
     def __init__(self, parent=None) -> None:

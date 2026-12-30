@@ -14,7 +14,7 @@ def to_gray(image: np.ndarray) -> np.ndarray:
     r = image[..., 2].astype(np.float32)
     return np.clip(0.3 * r + 0.59 * g + 0.11 * b, 0, 255).astype(np.uint8)
 
-
+# Contur mask
 _SQRT2_INV = 1.0 / np.sqrt(2.0)
 
 _LX = np.array([[0, 0, 0], [-1, 2, -1], [0, 0, 0]], dtype=np.float32)
@@ -36,10 +36,12 @@ def diagonal_laplacian_score(gray: np.ndarray, x: int, y: int) -> float:
 
 
 def focus_stack_scores(images: list[np.ndarray], x: int, y: int) -> list[float]:
+    """Score nearest focuses area"""
     return [diagonal_laplacian_score(to_gray(img), x, y) for img in images]
 
 
 def best_frame_index(scores: list[float]) -> int:
+    """Return best of frame for the better focus area"""
     if not scores:
         return -1
     return int(np.argmax(scores))
@@ -49,11 +51,13 @@ _IMAGE_EXTS = {".bmp", ".png", ".jpg", ".jpeg", ".tif", ".tiff"}
 
 
 def natural_key(p: Path):
+    """Sort and order number of frame (1.bmp, 2.bmp ... n.bmp)"""
     return [int(t) if t.isdigit() else t.lower()
             for t in re.split(r"(\d+)", p.stem)]
 
 
 def list_images_in_folder(folder) -> list[Path]:
+    """ Assembler frame in order (1.bmp, 2.bmp ... n.bmp)"""
     root = Path(folder)
     return sorted(
         [p for p in root.iterdir()
