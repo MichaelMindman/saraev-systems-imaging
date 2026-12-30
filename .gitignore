@@ -7,3 +7,5 @@ rc_*.py
 pictures/
 .idea/
 .vscode/
+docs/
+scripts/
